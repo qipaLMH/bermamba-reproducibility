@@ -1,0 +1,25 @@
+{
+  "release": "research-assets-v1",
+  "assets": {
+    "politifact.zip": {
+      "bytes": 4924477,
+      "sha256": "5090f2402e90a6324d219404be0ade6028f2e11bed82c7dd31b81cbef594aefa"
+    },
+    "gossipcop_fake.zip": {
+      "bytes": 5649391,
+      "sha256": "358a2a65abb3aa0ab3ff5728b3ab36413a558c9012fbb56fd29b4377514589d4"
+    },
+    "gossipcop_real.zip": {
+      "bytes": 8981701,
+      "sha256": "d81d3c6b322b63427aca9f832d84579f6e26768c2e73819fbd246fc12cdf9da9"
+    },
+    "ISOT.zip": {
+      "bytes": 42975963,
+      "sha256": "3574ba338715ab019606e6f95c2f7b7ddf7c23d4617728c3cb1fdf4941b42435"
+    },
+    "offline_entropy.bin": {
+      "bytes": 524288000,
+      "sha256": "9d684feb74f0539bd1039c3bc6f579ef52c2274d40481ab792de05ee5d1456b0"
+    }
+  }
+}
