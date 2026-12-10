@@ -1,4 +1,4 @@
-"""Deberta politifact experiment from notebook cell 28 (one-based)."""
+"""Current five-seed DeBERTa-V3 comparison on PolitiFact (notebook cell 28 recipe)."""
 
 import os
 from pathlib import Path
@@ -15,7 +15,7 @@ from torch.utils.data import Dataset, DataLoader
 from transformers import AutoTokenizer, AutoModelForSequenceClassification, get_linear_schedule_with_warmup
 from torch.optim import AdamW
 from sklearn.model_selection import train_test_split
-from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
+from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score, roc_auc_score
 import warnings
 import copy
 import gc
@@ -36,7 +36,7 @@ MAX_LEN = 128
 EPOCHS = 10      # 修改为10轮
 
 # 测试的锦鲤种子列表 (将888替换为了999)
-TEST_SEEDS = [42, 2024, 1314, 999, 1234]
+TEST_SEEDS = [4, 42, 999, 1314, 2024]
 
 warnings.filterwarnings("ignore")
 
@@ -157,7 +157,7 @@ def train_epoch(model, data_loader, optimizer, device, scheduler, class_weights)
 
     return np.mean(losses)
 
-def eval_model(model, data_loader, device):
+def eval_model(model, data_loader, device, *, include_class_metrics=False):
     model.eval()
     predictions, prediction_probs, real_values = [], [], []
 
@@ -182,6 +182,10 @@ def eval_model(model, data_loader, device):
     except:
         auc = 0.5
 
+    if include_class_metrics:
+        precision = precision_score(real_values, predictions, labels=[0, 1], average='macro', zero_division=0)
+        recall = recall_score(real_values, predictions, labels=[0, 1], average='macro', zero_division=0)
+        return acc, f1_macro, auc, precision, recall
     return acc, f1_macro, auc
 
 # ================= 3. Main Logic (Multi-Seed Run) =================
@@ -195,6 +199,8 @@ if __name__ == '__main__':
         all_test_acc = []
         all_test_f1 = []
         all_test_auc = []
+        all_test_precision = []
+        all_test_recall = []
 
         for seed in TEST_SEEDS:
             print("\n" + "🔥"*25)
@@ -306,16 +312,22 @@ if __name__ == '__main__':
                 model.load_state_dict(best_model_state)
 
             print(f"\n🏁 FINAL TEST RESULTS FOR SEED {seed}")
-            test_acc, test_f1, test_auc = eval_model(model, test_loader, DEVICE)
+            test_acc, test_f1, test_auc, test_precision, test_recall = eval_model(
+                model, test_loader, DEVICE, include_class_metrics=True
+            )
 
             print(f"Accuracy:  {test_acc:.4f}")
             print(f"Macro-F1:  {test_f1:.4f}")
             print(f"AUC:       {test_auc:.4f}")
+            print(f"Macro-Precision: {test_precision:.4f}")
+            print(f"Macro-Recall:    {test_recall:.4f}")
 
             # 记录本次种子结果
             all_test_acc.append(test_acc)
             all_test_f1.append(test_f1)
             all_test_auc.append(test_auc)
+            all_test_precision.append(test_precision)
+            all_test_recall.append(test_recall)
 
             # 8. 极致显存清理
             del model, optimizer, scheduler, train_loader, val_loader, test_loader
@@ -339,4 +351,6 @@ if __name__ == '__main__':
         print(f"Accuracy:          {mean_acc:.4f} ± {std_acc:.4f}")
         print(f"Macro-F1:          {mean_f1:.4f} ± {std_f1:.4f}")
         print(f"AUC-ROC:           {mean_auc:.4f} ± {std_auc:.4f}")
+        print(f"Macro-Precision:  {np.mean(all_test_precision):.4f} ± {np.std(all_test_precision):.4f}")
+        print(f"Macro-Recall:     {np.mean(all_test_recall):.4f} ± {np.std(all_test_recall):.4f}")
         print("★"*60)

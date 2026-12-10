@@ -6,7 +6,7 @@ EXPERIMENT = '04_bert6_transformer6_control'
 EXPECTED_COUNTS = (983, 557, 426)
 CONFIG = {'kind': 'matched',
  'protocol_version': 'matched_bert6_tail_prng_v1',
- 'seeds': [42, 2024, 1314, 999, 1234],
+ 'seeds': [42, 2024, 1314, 999, 4],
  'epochs': 10,
  'max_length': 128,
  'batch_size': 32,

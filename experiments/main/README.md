@@ -1,45 +1,49 @@
 # Main experiments
 
-Run these commands from the repository root after preparing the data and setting up the Linux CUDA environment in the [repository README](../../README.md).
+Prepare the data and Linux CUDA environment using the [repository README](../../README.md), then run these commands from the repository root.
 
-| Script | Notebook cell | Protocol |
-| --- | --- | --- |
-| `bermamba_politifact_offline.py` | 20 | BerMamba on PolitiFact with file-backed dropout masks, five seeds, and validation weighted-F1 selection. |
-| `bermamba_politifact_prng.py` | 21 | PolitiFact counterpart using PyTorch dropout, with five seeds and validation weighted-F1 selection. |
-| `bermamba_gossipcop_offline.py` | 24 | BerMamba on the additionally cleaned GossipCop title pool, with five seeds and validation macro-F1 selection. |
-| `deberta_politifact.py` | 28 | DeBERTa-V3-base on PolitiFact, with five seeds and validation macro-F1 selection. |
-| `deberta_gossipcop.py` | 30 | DeBERTa-V3-base on GossipCop, with split seed 42 and validation weighted-F1 selection. |
+| Script | Protocol |
+| --- | --- |
+| [bermamba_politifact_offline.py](bermamba_politifact_offline.py) | Current PolitiFact BerMamba main classification cohort, file-backed masks, five seeds, validation F1 averaged by class support |
+| [deberta_politifact.py](deberta_politifact.py) | DeBERTa-V3-base on the same PolitiFact title pool and five stratified splits, validation macro-F1 |
+| [bermamba_politifact_file_mask_control.py](bermamba_politifact_file_mask_control.py) | File-backed arm of the supplementary mask-source comparison, using the notebook Cell 20 trainer |
+| [bermamba_politifact_prng.py](bermamba_politifact_prng.py) | PyTorch-dropout arm of the same comparison, using the notebook Cell 21 trainer |
+| [bermamba_gossipcop_offline.py](bermamba_gossipcop_offline.py) | Historical GossipCop BerMamba protocol, additionally cleaned title pool |
+| [deberta_gossipcop.py](deberta_gossipcop.py) | Historical GossipCop DeBERTa-V3-base protocol, split seed 42 |
 
-Cell numbers are one-based positions in the original notebook, including Markdown cells.
+### Current PolitiFact main classification
+
+The five seeds run in this order: 4, 42, 999, 1314, 2024. After exact-title deduplication the split sizes are 786/98/99 before augmentation. BerMamba augments Fake training titles and applies class-weighted label-smoothed cross-entropy, supervised contrastive learning, and adversarial weight perturbation. DeBERTa-V3 uses the class frequencies of its unaugmented training partition and follows its own optimizer settings. Both scripts report accuracy, macro-precision, macro-recall, macro-F1, and Real-positive AUC from the held-out split. Across-seed summaries use population standard deviation.
 
 ```bash
 python experiments/main/bermamba_politifact_offline.py
-python experiments/main/bermamba_politifact_prng.py
-python experiments/main/bermamba_gossipcop_offline.py
 python experiments/main/deberta_politifact.py
-python experiments/main/deberta_gossipcop.py
 ```
 
-## Data and checkpoints
+BerMamba resets the file offset at the start of the cohort and then advances it across seeds. The script prints split identifiers, checkpoint-selection scores, and mask offsets. It evaluates a separate diagnostic on paired title rewrites after clean test evaluation. Optional rewrite-training and cue-bias settings are present in the source with both switches disabled for the reported model. The diagnostic keeps the selected model fixed and makes no training updates.
+
+### Supplementary mask-source comparison
+
+```bash
+python experiments/main/bermamba_politifact_file_mask_control.py
+python experiments/main/bermamba_politifact_prng.py
+```
+
+Both use the original notebook trainers and seed order 42, 2024, 1314, 999, 4. The file-backed arm advances its buffer across trials in that order. Its outputs are stored separately from the current main cohort.
+
+### Data and checkpoints
 
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
-| `BERMAMBA_DATA_DIR` | `data/` | Parent directory of `politifact/` and `gossipcop/`, each with the prepared real and fake CSVs. |
-| `BERMAMBA_ENTROPY_FILE` | `data/offline_entropy.bin` | Byte buffer for the two offline scripts. The default follows `BERMAMBA_DATA_DIR` if set. |
-| `BERMAMBA_OUTPUT_DIR` | `outputs/` | Parent of the BerMamba checkpoint directories. |
-| `BERMAMBA_BERT_MODEL` | `bert-base-uncased` | BERT tokenizer and safetensors checkpoint used for the pretrained prefix. |
-| `BERMAMBA_DEBERTA_MODEL` | `microsoft/deberta-v3-base` | DeBERTa-V3 tokenizer and pretrained checkpoint. |
+| BERMAMBA_DATA_DIR | data/ | Parent of the prepared politifact/ and gossipcop/ CSV directories |
+| BERMAMBA_ENTROPY_FILE | data/offline_entropy.bin | Offline mask source, with its default location following BERMAMBA_DATA_DIR |
+| BERMAMBA_OUTPUT_DIR | outputs/ | Parent of each local BerMamba output directory |
+| BERMAMBA_SAVE_CHECKPOINTS | 1 | Set to 0 to skip writing the current main BerMamba model state dictionaries |
+| BERMAMBA_BERT_MODEL | bert-base-uncased | Tokenizer and safetensors checkpoint for the pretrained BERT prefix |
+| BERMAMBA_DEBERTA_MODEL | microsoft/deberta-v3-base | DeBERTa tokenizer and pretrained checkpoint |
 
-The default data and output directories are relative to the repository root. The two offline scripts read the entropy file once and consume it in sequence across training seeds. They stop if the file is missing or empty. The PRNG script requires only the CSVs and BERT weights. These settings apply to the Mamba output masks. Data augmentation, model initialization, and other dropout layers retain their original software randomness.
+The file-backed entry points require a readable mask file. The main script writes seed_results.csv and summary.csv under outputs/bermamba_politifact_offline/. Its checkpoint files use best_model_politifact_seed_<seed>.pth and contain model state dictionaries for the [interpretability scripts](../explain). Runs of the mask comparison write to their own script-named directories. DeBERTa keeps each best state in memory and reports scores in the console.
 
-Each BerMamba script saves its best-validation state dictionary in a subdirectory named after the script. For example, the seed-42 PolitiFact offline checkpoint is `outputs/bermamba_politifact_offline/best_model_politifact_seed_42.pth`. Use that file with checkpoint-based interpretation scripts for the corresponding experiment. The DeBERTa scripts keep each best state in memory and report final metrics in the console.
+The DeBERTa tokenizer uses sentencepiece and protobuf. Transformers 4.53.3 requires PyTorch 2.6 or newer to load the official DeBERTa .bin checkpoint with its safe weight-loading path. To use an older PyTorch build, set BERMAMBA_DEBERTA_MODEL to a trusted local safetensors checkpoint directory with the corresponding configuration and tokenizer files. [Microsoft DeBERTa-V3-base checkpoint files](https://huggingface.co/microsoft/deberta-v3-base/tree/main)
 
-The DeBERTa tokenizer uses `sentencepiece` and `protobuf`. Transformers 4.53.3 requires PyTorch 2.6 or newer to load the official DeBERTa `.bin` checkpoint. If using an older PyTorch build, point `BERMAMBA_DEBERTA_MODEL` to a trusted local safetensors checkpoint directory with the corresponding configuration and tokenizer files. [Microsoft DeBERTa-V3-base checkpoint files](https://huggingface.co/microsoft/deberta-v3-base/tree/main)
-
-## Evaluation and source coverage
-
-PolitiFact removes duplicate titles before the stratified 80/10/10 split. BerMamba augments the training pool with four passes over Fake titles and selects the checkpoint by validation weighted-F1. The final report gives accuracy, macro-F1, weighted-F1, and AUC separately. PolitiFact uses Real as the AUC positive class. GossipCop uses Fake as the AUC positive class. The BerMamba GossipCop run filters and cleans titles before splitting, with two passes of Fake-title augmentation. The DeBERTa GossipCop run uses its own deduplicated pool and reports weighted-F1.
-
-The retained PolitiFact offline notebook run recorded weighted-F1 `0.9049 ± 0.0103`, where the old summary used a combined macro/weighted label. The manuscript's main macro-F1 `0.9056 ± 0.0136` is from a separate reported run. The retained GossipCop BerMamba log ends during the fifth seed. Multi-seed summaries print the mean and population standard deviation.
-
-The ISOT archive is available in the research assets. The notebook retains an ISOT data-summary cell. Its training code and checkpoints were unavailable in the source notebook.
+The GossipCop scripts retain their dataset-specific protocols. The BerMamba notebook log ends during its fifth GossipCop seed. The ISOT archive contains data; its training scripts and checkpoints were unavailable in the source notebook.

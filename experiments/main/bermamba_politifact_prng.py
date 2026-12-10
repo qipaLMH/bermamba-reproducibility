@@ -367,7 +367,7 @@ if __name__ == "__main__":
     tokenizer = BertTokenizer.from_pretrained(BERT_MODEL)
 
     # 替换为全新的种子 999
-    TEST_SEEDS = [42, 2024, 1314, 999, 1234]
+    TEST_SEEDS = [42, 2024, 1314, 999, 4]
 
     all_accuracies = []
     all_macro_f1_scores = []

@@ -4,7 +4,7 @@ Run these scripts from the repository root after preparing the PolitiFact CSVs. 
 
 | Script | Source | Experiment |
 | --- | --- | --- |
-| [`component_ablation_prng.py`](component_ablation_prng.py) | Cell 6 | Full BerMamba, bridge removal, bidirectional-to-unidirectional Mamba, and KAN removal with software-generated masks |
+| [`component_ablation_prng.py`](component_ablation_prng.py) | Cell 6 | Historical full-model reference, bridge removal, bidirectional-to-unidirectional Mamba, KAN replacement by MLP, and AWP removal with software-generated masks |
 | [`component_ablation_offline.py`](component_ablation_offline.py) | Cell 7 | Component ablation with file-backed masks |
 | [`data_efficiency.py`](data_efficiency.py) | Cell 9 | Train on different fractions of the training pool and test on the fixed split |
 | [`bridge_width_control.py`](bridge_width_control.py) | Cell 37 | Compare the 384-wide bottleneck with a 768-wide control using classification, entity replacement, and linear probes |
@@ -18,4 +18,4 @@ The file-backed component and data-efficiency scripts default to `data/offline_e
 
 The bridge-width script requires the trained full BerMamba checkpoints for all five seeds. The [main offline training script](../main/bermamba_politifact_offline.py) produces compatible state dictionaries. For historical weights stored elsewhere, set `BERMAMBA_CHECKPOINT_DIR` to the directory containing `best_model_politifact_seed_<seed>.pth`. The bridge-width script trains the non-bottleneck control using the notebook PRNG recipe when its checkpoints do not exist. The prototype sweep uses the same PRNG trainer.
 
-The BERT6 revision controls both use five seeds and different training recipes. Plain BERT6 uses zero augmentation. The Transformer-tail script retains four training-only augmentation passes, weighted and smoothed cross-entropy, supervised contrastive loss, and adversarial weight perturbation from the matched run.
+The bridge-width control uses seeds 42, 4, 1314, 999, and 2024, with main-cohort checkpoints as its bottleneck reference. The Transformer-tail script uses seeds 42, 2024, 1314, 999, and 4 and retains four training-only augmentation passes, weighted and smoothed cross-entropy, supervised contrastive loss, adversarial weight perturbation, and PRNG masks. Plain BERT6 retains its historical five-seed plain cross-entropy protocol with zero augmentation.

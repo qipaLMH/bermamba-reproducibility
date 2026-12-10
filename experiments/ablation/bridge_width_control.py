@@ -66,7 +66,7 @@ def main():
     # -----------------------------
     # 1. Config
     # -----------------------------
-    SEEDS = [42, 1234, 1314, 999, 2024]
+    SEEDS = [42, 4, 1314, 999, 2024]
     EPOCHS = 10
     BATCH_SIZE = 32
     DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
